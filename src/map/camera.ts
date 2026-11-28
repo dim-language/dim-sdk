@@ -3,6 +3,13 @@ import type { Box } from '../engine.js';
 type Point = { x: number; y: number };
 
 const MIN = 0.1;
+/**
+ * Skala terkecil tempat label kotak tampil seukuran aslinya (`--u` di map.css berhenti mengimbangi di sini).
+ * Di bawahnya label ikut mengecil, jadi tampilan awal tidak dimulai lebih kecil dari ini.
+ */
+export const READABLE = 0.32;
+/** Lebar viewport (px) di bawahnya tampilan awal memilih skala terbaca ketimbang seluruh peta. */
+export const NARROW = 600;
 const MAX = 3;
 const STEP = 1.25;
 const PAD = 16;
@@ -21,7 +28,8 @@ export function createCamera(
 	let origin = { x: 0, y: 0 };
 	let width = 0;
 	let height = 0;
-	let fitting = true;
+	/** Yang diulang saat ukuran viewport berubah: `fit`, `start`, atau tidak ada (pembaca sudah menggeser). */
+	let mode: 'fit' | 'start' | 'free' = 'fit';
 	let reportedScale: number | undefined;
 	const center = () => ({ x: viewport.clientWidth / 2, y: viewport.clientHeight / 2 });
 	const local = (event: { clientX: number; clientY: number }) => {
@@ -29,9 +37,16 @@ export function createCamera(
 		return { x: event.clientX - rect.left - viewport.clientLeft, y: event.clientY - rect.top - viewport.clientTop };
 	};
 	const apply = (next: number, x: number, y: number) => {
+		// Peta boleh digeser sampai tepinya tepat di bawah kontrol atas atau di atas kontrol bawah, tidak lebih,
+		// supaya baris paling atas tidak pernah terjebak di balik tombol alur.
+		const inset = insets();
 		const left = viewport.clientWidth - width * next - PAD;
-		const bottom = viewport.clientHeight - height * next - PAD;
-		origin = { x: clamp(x, Math.min(left, PAD), Math.max(left, PAD)), y: clamp(y, Math.min(bottom, PAD), Math.max(bottom, PAD)) };
+		const lowest = viewport.clientHeight - inset.bottom - height * next - PAD;
+		const highest = inset.top + PAD;
+		origin = {
+			x: clamp(x, Math.min(left, PAD), Math.max(left, PAD)),
+			y: clamp(y, Math.min(lowest, highest), Math.max(lowest, highest)),
+		};
 		stage.style.transform = `translate(${origin.x}px, ${origin.y}px) scale(${next})`;
 		stage.style.setProperty('--zm-zoom', String(next));
 		viewport.toggleAttribute('data-compact', next < 0.6);
@@ -45,22 +60,37 @@ export function createCamera(
 		const mid = center();
 		apply(next, mid.x - point.x * next, mid.y - point.y * next);
 	};
-	const fit = () => {
-		if (!width || !height) return;
-		fitting = true;
+	const fitScale = () => {
 		const { top, bottom } = insets();
 		const room = viewport.clientHeight - top - bottom;
-		const next = clamp(Math.min((viewport.clientWidth - PAD * 2) / width, (room - PAD * 2) / height), MIN, MAX);
+		return { top, room, next: clamp(Math.min((viewport.clientWidth - PAD * 2) / width, (room - PAD * 2) / height), MIN, MAX) };
+	};
+	const fit = () => {
+		if (!width || !height) return;
+		mode = 'fit';
+		const { top, room, next } = fitScale();
 		apply(next, (viewport.clientWidth - width * next) / 2, top + (room - height * next) / 2);
 	};
+	/**
+	 * Tampilan awal: seluruh peta, kecuali di viewport yang lebih sempit dari {@link NARROW} dan terlalu kecil
+	 * untuk label yang terbaca. Di sana peta mulai di skala {@link READABLE} dari kiri atasnya, dan pembaca
+	 * menggeser atau memaskan sendiri.
+	 */
+	const start = () => {
+		if (!width || !height) return;
+		if (viewport.clientWidth >= NARROW || fitScale().next >= READABLE) return fit();
+		mode = 'start';
+		// Mulai dari kiri atas, seperti membaca halaman: elemen tingkat atas berbaris dari sana.
+		apply(READABLE, PAD, fitScale().top + PAD);
+	};
 	const zoomAt = (factor: number, from: Point, to = from) => {
-		fitting = false;
+		mode = 'free';
 		const next = clamp(scale * factor, MIN, MAX);
 		const ratio = next / scale;
 		apply(next, to.x - (from.x - origin.x) * ratio, to.y - (from.y - origin.y) * ratio);
 	};
 	const pan = (dx: number, dy: number) => {
-		fitting = false;
+		mode = 'free';
 		apply(scale, origin.x + dx, origin.y + dy);
 	};
 	const zoomBy = (factor: number) => zoomAt(factor, center());
@@ -167,17 +197,19 @@ export function createCamera(
 		event.preventDefault();
 	});
 	new ResizeObserver(() => {
-		if (fitting) fit();
+		if (mode === 'fit') fit();
+		else if (mode === 'start') start();
 		else apply(scale, origin.x, origin.y);
 	}).observe(viewport);
 
 	return {
 		setSize(w: number, h: number) { width = w; height = h; },
 		fit,
+		start,
 		zoomIn: () => zoomBy(STEP),
 		zoomOut: () => zoomBy(1 / STEP),
 		focus(box: Box, minimum = MIN) {
-			fitting = false;
+			mode = 'free';
 			const target = Math.min(viewport.clientWidth * 0.7 / box.w, viewport.clientHeight * 0.7 / box.h);
 			const next = clamp(Math.max(target, minimum, scale * STEP), MIN, MAX);
 			frame(next, { x: box.x + box.w / 2, y: box.y + box.h / 2 });

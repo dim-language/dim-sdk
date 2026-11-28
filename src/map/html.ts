@@ -12,6 +12,8 @@ const ui = {
 		zoomIn: 'Perbesar peta',
 		zoomOut: 'Perkecil peta',
 		fit: 'Paskan ke layar',
+		expand: 'Buka peta di layar penuh',
+		collapse: 'Tutup layar penuh',
 		hint: 'Seret untuk menggeser peta. Klik dua kali kotak untuk memperbesarnya.',
 		viewport: 'Peta arsitektur',
 		flows: 'Alur',
@@ -26,6 +28,8 @@ const ui = {
 		zoomIn: 'Zoom in',
 		zoomOut: 'Zoom out',
 		fit: 'Fit to view',
+		expand: 'Open the map full screen',
+		collapse: 'Exit full screen',
 		hint: 'Drag to move the map. Double-click a box to zoom to it.',
 		viewport: 'Architecture map',
 		flows: 'Flows',
@@ -51,7 +55,8 @@ export interface MapHtmlOptions {
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const icon = (path: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}" /></svg>`;
+const icon = (path: string, className = '') =>
+	`<svg viewBox="0 0 24 24" aria-hidden="true"${className ? ` class="${className}"` : ''}><path d="${path}" /></svg>`;
 
 /**
  * Seluruh komponen peta sebagai HTML, siap dipasang dengan `mountMap`. Panggil setelah `initDim()`.
@@ -95,6 +100,11 @@ export function renderMapHtml(model: DimModel, options: MapHtmlOptions = {}): st
 		+ `<span data-zoom-value>50%</span>`
 		+ `<button type="button" data-zoom-in aria-label="${text.zoomIn}" title="${text.zoomIn}">${icon('M5 12h14m-7-7v14')}</button>`
 		+ `<button type="button" data-zoom-fit aria-label="${text.fit}" title="${text.fit}">${icon('M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5')}</button>`
+		+ `<button type="button" data-expand aria-pressed="false" aria-label="${text.expand}" title="${text.expand}"`
+		+ ` data-label-expand="${text.expand}" data-label-collapse="${text.collapse}">`
+		+ icon('M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7', 'zm-icon-expand')
+		+ icon('M20 4l-7 7m0-5v5h5M4 20l7-7m0 5v-5H6', 'zm-icon-collapse')
+		+ `</button>`
 		+ `</div></div></div>`;
 
 	const data = JSON.stringify(model).replace(/</g, '\\u003c');
