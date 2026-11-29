@@ -34,6 +34,44 @@ function setupTabs(root: HTMLElement) {
 	};
 }
 
+/**
+ * Tombol layar penuh: peta menutupi seluruh jendela (bukan Fullscreen API, yang tidak ada untuk elemen biasa di
+ * iPhone), halaman di belakangnya tidak ikut bergulir, dan Esc menutupnya. Bingkainya dibuka sebagai popover
+ * supaya naik ke top layer: `z-index` saja kalah oleh stacking context milik halaman yang memasang peta.
+ */
+function setupExpand(root: HTMLElement, button: HTMLButtonElement, viewport: HTMLElement) {
+	const frame = root.querySelector<HTMLElement>('.zm-frame');
+	const layer = (on: boolean) => {
+		if (!frame || typeof frame.showPopover !== 'function') return;
+		if (on) {
+			frame.setAttribute('popover', 'manual');
+			frame.showPopover();
+		} else if (frame.hasAttribute('popover')) {
+			frame.hidePopover();
+			frame.removeAttribute('popover');
+		}
+	};
+	const set = (on: boolean) => {
+		root.toggleAttribute('data-expanded', on);
+		layer(on);
+		document.documentElement.toggleAttribute('data-zm-expanded', on);
+		button.setAttribute('aria-pressed', String(on));
+		const label = on ? button.dataset.labelCollapse : button.dataset.labelExpand;
+		if (label) {
+			button.setAttribute('aria-label', label);
+			button.title = label;
+		}
+		if (on) viewport.focus({ preventScroll: true });
+	};
+	button.addEventListener('click', () => set(!root.hasAttribute('data-expanded')));
+	root.addEventListener('keydown', (event) => {
+		if (event.key !== 'Escape' || !root.hasAttribute('data-expanded')) return;
+		event.preventDefault();
+		set(false);
+		button.focus();
+	});
+}
+
 /** Pasang satu peta. `initDim()` harus sudah selesai. */
 export function mountMap(root: HTMLElement): ZoomMap | undefined {
 	const raw = root.querySelector<HTMLScriptElement>('[data-zoom-data]')?.textContent;
@@ -48,6 +86,7 @@ export function mountMap(root: HTMLElement): ZoomMap | undefined {
 	const zoomIn = root.querySelector<HTMLButtonElement>('[data-zoom-in]');
 	const zoomFit = root.querySelector<HTMLButtonElement>('[data-zoom-fit]');
 	const zoomValue = root.querySelector<HTMLElement>('[data-zoom-value]');
+	const expand = root.querySelector<HTMLButtonElement>('[data-expand]');
 	if (!raw || !viewport || !stage || !routes || !toolbar || !zoomOut || !zoomIn || !zoomFit || !zoomValue) return;
 
 	const model: DimModel = JSON.parse(raw);
@@ -94,9 +133,10 @@ export function mountMap(root: HTMLElement): ZoomMap | undefined {
 	zoomOut.addEventListener('click', camera.zoomOut);
 	zoomIn.addEventListener('click', camera.zoomIn);
 	zoomFit.addEventListener('click', camera.fit);
+	if (expand) setupExpand(root, expand, viewport);
 	const start = root.dataset.startAt ? map.getBox(root.dataset.startAt) : undefined;
 	if (start) camera.focus(start, 1.25);
-	else camera.fit();
+	else camera.start();
 	return map;
 }
 

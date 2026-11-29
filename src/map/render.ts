@@ -6,6 +6,8 @@ import { iconSvg } from './icons.js';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/** Tinggi (unit layout) yang membuat kotak tertutup menaruh namanya di atas; lihat `data-tall` di map.css. */
+const TALL = 480;
 const pct = (v: number, total: number) => `${((v / total) * 100).toFixed(4)}%`;
 
 const arrow = (id: string, cls: string) =>
@@ -50,7 +52,10 @@ function boxHtml(box: ViewBox, W: number, H: number, interactive: boolean): stri
 		return `<div class="zm-region" style="${style}" data-id="${id}"${look}>${heading('zm-region-head', `${icon}${name}${kind}`)}</div>`;
 	}
 	const tech = box.detail ? `<span class="zm-tech" title="${esc(box.detail)}">${esc(box.detail)}</span>` : '';
-	return `<${leaf} class="zm-place" style="${style}" data-id="${id}"${look}>${icon}${name}${kind}${tech}</${leafEnd}>`;
+	// Kotak tertutup yang sangat tinggi (sistem dengan banyak isi) menaruh namanya di atas, seperti wilayah, supaya
+	// nama itu terlihat tanpa menggeser ke tengah kotak.
+	const tall = b.h > TALL ? ' data-tall' : '';
+	return `<${leaf} class="zm-place" style="${style}" data-id="${id}"${look}${tall}>${icon}${name}${kind}${tech}</${leafEnd}>`;
 }
 
 export interface Rendered {

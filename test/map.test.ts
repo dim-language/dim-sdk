@@ -132,6 +132,26 @@ describe('renderMapHtml', () => {
 		expect(document.querySelector('.zm-side-title')?.textContent).toContain('Relasi di tampilan ini');
 	});
 
+	test('the full-screen button opens and closes the map, and Escape closes it', () => {
+		document.body.innerHTML = renderMapHtml(model(), { uid: 'm', language: 'en' });
+		const root = document.querySelector<HTMLElement>('[data-zoom-map]')!;
+		mountMap(root);
+		const button = root.querySelector<HTMLButtonElement>('[data-expand]')!;
+		expect(button.getAttribute('aria-label')).toBe('Open the map full screen');
+
+		click(button);
+		expect(root.hasAttribute('data-expanded')).toBe(true);
+		expect(document.documentElement.hasAttribute('data-zm-expanded')).toBe(true);
+		expect(button.getAttribute('aria-pressed')).toBe('true');
+		expect(button.getAttribute('aria-label')).toBe('Exit full screen');
+
+		root.querySelector('.zm-viewport')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		expect(root.hasAttribute('data-expanded')).toBe(false);
+		expect(document.documentElement.hasAttribute('data-zm-expanded')).toBe(false);
+		expect(button.getAttribute('aria-pressed')).toBe('false');
+		expect(root.querySelector('.zm-frame')!.hasAttribute('popover')).toBe(false);
+	});
+
 	test('mountMap switches to the steps tab when a flow is picked', () => {
 		document.body.innerHTML = renderMapHtml(model(), { uid: 'm' });
 		const root = document.querySelector<HTMLElement>('[data-zoom-map]')!;

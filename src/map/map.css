@@ -16,7 +16,7 @@
  *   --zm-font-mono, --zm-text-xs, --zm-text-sm
  *
  * Opsional:
- *   --zm-viewport-height  tinggi kanvas (bawaan clamp(20rem, 52vw, 30rem))
+ *   --zm-viewport-height  tinggi kanvas (bawaan clamp(20rem, 52vw, 30rem); di bawah 40rem clamp(20rem, 65svh, 34rem))
  *   --zm-tone-<token>     warna dasar token latar dari `style` (SPEC §5.8): accent, info, success, warning,
  *                         danger, blue, green, purple, orange, pink, teal. Latar dan garis kotak dicampur dari
  *                         warna ini dan --zm-place-bg/--zm-place-border, jadi tetap terbaca di tema terang dan gelap.
@@ -103,6 +103,8 @@
 	font-family: inherit;
 	text-align: start;
 }
+
+.zm-stage .zm-place[data-tall] { justify-content: flex-start; }
 
 /* Wilayah: batas putus-putus seperti batas administratif di peta. */
 .zm-stage .zm-region {
@@ -564,7 +566,10 @@
 	cursor: pointer;
 }
 
-.zm-camera-controls button[data-zoom-fit] { border-inline-start: 1px solid var(--zm-ink); }
+.zm-camera-controls button:is([data-zoom-fit], [data-expand]) { border-inline-start: 1px solid var(--zm-ink); }
+.zm-camera-controls [data-expand] .zm-icon-collapse,
+.zm-camera-controls [data-expand][aria-pressed='true'] .zm-icon-expand { display: none; }
+.zm-camera-controls [data-expand][aria-pressed='true'] .zm-icon-collapse { display: block; }
 .zm-camera-controls button:hover:not(:disabled) { background: var(--zm-hover); }
 .zm-camera-controls button:active:not(:disabled) { box-shadow: inset 0 0 0 1px var(--zm-ink); }
 .zm-camera-controls button:disabled { color: var(--zm-muted); cursor: default; }
@@ -607,6 +612,22 @@
 
 @container zm-canvas (max-width: 36rem) {
 	.zm-hint { display: none; }
+
+	/* Alur jadi satu baris yang digeser ke samping, bukan beberapa baris yang menutupi peta. */
+	.zm-float-bar { flex-wrap: nowrap; }
+	.zm-float-flows {
+		flex: 1 1 auto;
+		min-inline-size: 0;
+		/* Ruang untuk bayangan tombol, yang terpotong oleh overflow. */
+		margin: -0.25rem -0.25rem -0.625rem;
+		padding: 0.25rem 0.25rem 0.625rem;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scrollbar-width: none;
+	}
+	.zm-float-flows::-webkit-scrollbar { display: none; }
+	.zm-float-flows .zm-flow-list { flex-wrap: nowrap; }
+	.zm-float-flows .zm-flow { flex: 0 0 auto; flex-wrap: nowrap; white-space: nowrap; }
 }
 
 /* Kanvas sempit: zoom pindah ke kanan bawah supaya tidak memakan baris kedua di atas. */
@@ -750,4 +771,46 @@
 
 	.zm-tabs { position: sticky; top: 0; z-index: 1; border-block-start: 0; }
 	.zm-relations .zm-route-list > li:last-child { border-block-end: 1px solid var(--zm-rule); }
+}
+
+/* Layar sempit: kanvas lebih tinggi, karena peta lebih mudah dibaca kalau bisa digeser di ruang yang lega. */
+@container zm-map (max-width: 39.99rem) {
+	.zm-viewport { block-size: var(--zm-viewport-height, clamp(20rem, 65svh, 34rem)); }
+}
+
+/*
+ * Layar penuh (tombol [data-expand]): bingkai menutupi jendela, halaman di belakangnya tidak bergulir, dan satu
+ * jari menggeser peta ke segala arah. Di layar sempit panel samping jadi lembar di bawah, setinggi paling banyak 40%.
+ */
+html[data-zm-expanded] { overflow: hidden; }
+
+/* Sebagai popover bingkai ada di top layer; aturan bawaan popover (margin, ukuran, garis) ditimpa di sini. */
+.zm-map[data-expanded] .zm-frame {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	display: flex;
+	flex-direction: column;
+	inline-size: 100%;
+	block-size: 100%;
+	max-inline-size: none;
+	max-block-size: none;
+	margin: 0;
+	padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+	overflow: hidden;
+	border: 0;
+	color: var(--zm-text);
+}
+
+.zm-map[data-expanded] .zm-body { flex: 1 1 auto; min-block-size: 0; block-size: auto; }
+.zm-map[data-expanded] .zm-canvas { flex: 1 1 auto; min-block-size: 0; display: flex; flex-direction: column; }
+.zm-map[data-expanded] .zm-viewport { flex: 1 1 auto; block-size: auto; touch-action: none; }
+
+@container zm-map (max-width: 39.99rem) {
+	.zm-map[data-expanded] .zm-side {
+		flex: 0 0 auto;
+		max-block-size: 40%;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
 }
